@@ -7,7 +7,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import type { CaffeineEntry, StatusType } from "@/types";
-import { caffeineAPI, getToken } from "@/lib/api";
+import { caffeineAPI, getToken, friendAPI } from "@/lib/api";
 
 interface CaffeineContextType {
   currentIntake: number;
@@ -167,6 +167,10 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
         timestamp: new Date(),
       };
       setEntries((prev) => [...prev, newEntry]);
+      
+      // 즉시 화면 업데이트를 위해 now 상태 갱신
+      setNow(new Date());
+      
       toast.success(`${entry.drink} 추가됨`, {
         description: `+${entry.caffeine}mg 카페인`,
       });
@@ -189,6 +193,9 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
 
       const updatedEntries = [...entries, newEntry];
       setEntries(updatedEntries);
+      
+      // 즉시 화면 업데이트를 위해 now 상태 갱신
+      setNow(new Date());
 
       // Show success toast
       toast.success(`${entry.drink} 추가됨`, {
@@ -220,6 +227,36 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
           description: `카페인 일일 권장량(${dailyLimit}mg)을 초과했습니다.`,
           duration: 5000,
         });
+
+        // 친구들에게 알림 전송 (게스트가 아닌 경우에만)
+        // TODO: 서버에 /api/friends/notify-over-limit 엔드포인트 구현 후 활성화
+        /*
+        const isGuest = localStorage.getItem("is_guest") === "true";
+        if (!isGuest && token) {
+          try {
+            // 사용자 이름 가져오기
+            const userProfile = localStorage.getItem("user_profile");
+            let userName = "친구";
+            if (userProfile) {
+              try {
+                const profile = JSON.parse(userProfile);
+                userName = profile.name || "친구";
+              } catch (e) {
+                console.error("Failed to parse user profile:", e);
+              }
+            }
+
+            await friendAPI.notifyFriendsOverLimit({
+              current_caffeine: newIntake,
+              max_caffeine: dailyLimit,
+            });
+            console.log(`${userName}님이 친구들에게 카페인 초과 알림 전송 완료`);
+          } catch (notifyError) {
+            console.error("친구 알림 전송 실패:", notifyError);
+            // 알림 전송 실패는 사용자에게 표시하지 않음 (주요 기능이 아니므로)
+          }
+        }
+        */
       }
     } catch (error) {
       console.error("Failed to add caffeine:", error);

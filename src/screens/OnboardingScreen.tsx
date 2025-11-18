@@ -256,16 +256,6 @@ export function OnboardingScreen({
             회원가입
           </Button>
         </motion.div>
-
-        <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-          <Button
-            variant="ghost"
-            className="w-full h-14 rounded-2xl text-muted-foreground hover:bg-secondary/30"
-            onClick={handleGuestLogin}
-          >
-            게스트로 로그인
-          </Button>
-        </motion.div>
       </motion.div>
 
       {/* Decorative Element */}

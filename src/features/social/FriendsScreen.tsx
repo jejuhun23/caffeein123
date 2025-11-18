@@ -12,6 +12,7 @@ import {
   Check,
   X,
   RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import type { Friend } from "@/types";
@@ -344,7 +345,16 @@ export function FriendsScreen({ onBack, onFriendClick }: FriendsScreenProps) {
                   <motion.div
                     whileHover={{ scale: 1.01, x: 4 }}
                     whileTap={{ scale: 0.99 }}
-                    onClick={() => onFriendClick(friendData)}
+                    onClick={() => {
+                      // 친구가 일일 권장량 초과 시 알림 표시
+                      if (friend.current_caffeine >= friend.max_caffeine) {
+                        toast.warning(`${friend.name}님이 일일 권장량을 초과했습니다!`, {
+                          description: `현재 ${friend.current_caffeine}mg (권장량: ${friend.max_caffeine}mg)`,
+                          duration: 5000,
+                        });
+                      }
+                      onFriendClick(friendData);
+                    }}
                   >
                     <Card className="p-4 bg-card hover:bg-secondary/20 transition-colors cursor-pointer">
                       <div className="flex items-center justify-between">
@@ -383,6 +393,16 @@ export function FriendsScreen({ onBack, onFriendClick }: FriendsScreenProps) {
                           <div className="flex-1">
                             <div className="flex items-center space-x-2 mb-0.5">
                               <span className="text-[16px]">{friend.name}</span>
+                              {/* 일일 권장량 초과 시 알림 아이콘 */}
+                              {friend.current_caffeine >= friend.max_caffeine && (
+                                <motion.div
+                                  initial={{ scale: 0 }}
+                                  animate={{ scale: 1 }}
+                                  transition={{ type: "spring", stiffness: 200 }}
+                                >
+                                  <AlertCircle className="w-4 h-4 text-red-500" />
+                                </motion.div>
+                              )}
                             </div>
                             <p className="text-xs text-muted-foreground">
                               {status.label}

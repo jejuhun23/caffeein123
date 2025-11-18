@@ -16,6 +16,7 @@ import { CaffeineHalfLifeCurve } from "@/features/caffeine/CaffeineHalfLifeCurve
 import { useCaffeine } from "@/contexts/CaffeineContext";
 import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 
 interface DashboardScreenProps {
   onNavigate: (screen: string) => void;
@@ -65,6 +66,24 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
     const dayName = days[now.getDay()];
     setCurrentDate(`${month}월 ${date}일 ${dayName}`);
   }, []);
+
+  // 일일 권장량 초과 시 알림 표시
+  useEffect(() => {
+    if (currentIntake > dailyLimit) {
+      const exceededAmount = currentIntake - dailyLimit;
+      const percentage = Math.round((currentIntake / dailyLimit) * 100);
+      
+      toast.error("⚠️ 일일 권장량 초과!", {
+        description: `현재 ${currentIntake.toFixed(0)}mg으로 권장량의 ${percentage}%입니다. (${exceededAmount.toFixed(0)}mg 초과)`,
+        duration: 6000,
+      });
+    } else if (currentIntake >= dailyLimit * 0.75) {
+      toast.warning("카페인 섭취 주의", {
+        description: "일일 권장량에 근접했습니다. 섭취를 모니터링 해주세요.",
+        duration: 5000,
+      });
+    }
+  }, [currentIntake, dailyLimit]);
 
   const statusConfig = {
     safe: {

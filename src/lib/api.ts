@@ -45,6 +45,21 @@ async function apiRequest<T>(
   console.log("API 응답:", response.status, response.statusText);
 
   if (!response.ok) {
+    // 401 Unauthorized 에러 시 토큰 제거 및 게스트 모드로 전환
+    if (response.status === 401) {
+      console.warn("인증 토큰이 만료되었습니다. 게스트 모드로 전환합니다.");
+      removeToken();
+      // 게스트 모드로 자동 전환
+      const guestProfile = {
+        member_id: 0,
+        username: "guest",
+        name: "Guest",
+        point: 0,
+      };
+      localStorage.setItem("user_profile", JSON.stringify(guestProfile));
+      localStorage.setItem("is_guest", "true");
+    }
+    
     const error = await response
       .json()
       .catch(() => ({ error: "Unknown error" }));
@@ -375,6 +390,20 @@ export const friendAPI = {
       message: string;
     }>(`/friend-requests/${requestId}/reject`, {
       method: "POST",
+    });
+  },
+
+  // 친구에게 카페인 초과 알림 전송
+  notifyFriendsOverLimit: async (data: {
+    current_caffeine: number;
+    max_caffeine: number;
+  }) => {
+    return apiRequest<{
+      message: string;
+      notified_count: number;
+    }>("/friends/notify-over-limit", {
+      method: "POST",
+      body: JSON.stringify(data),
     });
   },
 };

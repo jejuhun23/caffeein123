@@ -56,14 +56,16 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
       "https://cdn.thescoop.co.kr/news/photo/201208/2696_1638_425.jpg",
     "스타벅스-아메리카노-regular":
     "https://img1.kakaocdn.net/thumb/C305x305@2x.fwebp.q82/?fname=https%3A%2F%2Fst.kakaocdn.net%2Fproduct%2Fgift%2Fproduct%2F20231010111814_9a667f9eccc943648797925498bdd8a3.jpg",
+    "스타벅스-아메리카노-large":
+    "https://image.istarbucks.co.kr/upload/store/skuimg/2021/04/[9200000002487]_20210426091745467.jpg",
     "스타벅스-에스프레소-small":
     "https://www.nespresso.com/shared_res/agility/global/coffees/vl/sku-main-info-product/starbucks-espresso-roast_2x.png?impolicy=medium&imwidth=824&imdensity=1",  
     "스타벅스-카페라떼-small":
-    "https://mblogthumb-phinf.pstatic.net/MjAxODA1MThfMjg1/MDAxNTI2NjIxNTEwOTQw.17fNqNehHftDP6zH3EKeMwup9MlJqEQo159MhuPL0SYg.9EDKswq-83AEaoxLc4MIfCMaqYt-XcrBRFxDL_faT-sg.JPEG.realitypilates/20180518_143057.jpg?type=w800",
+    "https://image.istarbucks.co.kr/upload/store/skuimg/2024/09/[9200000005520]_20240919155241398.jpg",
     "스타벅스-카페라떼-regular":
-    "https://img.danawa.com/prod_img/500000/445/034/img/3034445_1.jpg?_v=20251112132218",
+    "https://image.istarbucks.co.kr/upload/store/skuimg/2024/09/[9200000005520]_20240919155241398.jpg",
     "스타벅스-카페라떼-large":
-    "https://media.bunjang.co.kr/product/149794987_1_1616651502_w360.jpg",
+    "https://image.istarbucks.co.kr/upload/store/skuimg/2024/09/[9200000005520]_20240919155241398.jpg",
     "컴포즈-아메리카노-regular":
       "https://img.danawa.com/prod_img/500000/312/718/img/13718312_1.jpg?_v=20240103134302",
     "컴포즈-아메리카노-large":
@@ -147,15 +149,10 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
       caffeine: amount,
     });
 
-    // Reset form
-    setSelectedBrand("");
+    // Reset form to allow adding more drinks
     setSelectedMenu(null);
     setCaffeineAmount("");
-
-    // Go back to home after a short delay
-    setTimeout(() => {
-      onBack();
-    }, 1000);
+    // Keep selectedBrand so user can quickly add another drink from same brand
   };
 
   return (
@@ -306,150 +303,23 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
 
                  return (
                    imgSrc && (
-                     <div className="mt-3 flex justify-center">
+                     <motion.div 
+                       className="mt-3 flex justify-center"
+                       whileHover={{ scale: 1.05 }}
+                       whileTap={{ scale: 0.95 }}
+                     >
                        <img
                          src={imgSrc}
                          alt={`${currentBrand?.brand_name} ${selectedMenu.menu_name}`}
-                         className="w-32 h-32 rounded-xl object-cover bg-white shadow-sm"
+                         className="w-32 h-32 rounded-xl object-cover bg-white shadow-sm cursor-pointer hover:shadow-lg transition-shadow"
+                         onClick={handleAddCaffeine}
                        />
-                     </div>
+                     </motion.div>
                    )
                  );
                })()}
             </motion.div>
           )}
-
-          <motion.div
-            className="space-y-2"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.2 }}
-          >
-            <Label htmlFor="caffeine">카페인 양 (mg)</Label>
-            <Input
-              id="caffeine"
-              type="number"
-              value={caffeineAmount}
-              onChange={(e) => setCaffeineAmount(e.target.value)}
-              placeholder="카페인 양을 입력하세요..."
-              className="h-12 rounded-xl bg-card"
-            />
-            <p className="text-xs text-muted-foreground">
-              선택한 음료에 따라 자동으로 입력됩니다. 수동으로 조정할 수
-              있습니다.
-            </p>
-          </motion.div>
-
-          <motion.div
-            className="space-y-2"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.3 }}
-          >
-            <Label htmlFor="time">시간 (선택사항)</Label>
-            <Input
-              id="time"
-              type="time"
-              defaultValue={new Date().toTimeString().slice(0, 5)}
-              className="h-12 rounded-xl bg-card"
-            />
-          </motion.div>
-        </motion.div>
-
-        {/* Preview Card */}
-        {caffeineAmount && (
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ type: "spring", stiffness: 200 }}
-          >
-            <Card className="p-4 bg-card border-primary/20">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center space-x-2">
-                  <Coffee className="w-5 h-5 text-primary" />
-                  <span>음료 추가 후</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 text-center">
-                <div className="bg-secondary/30 rounded-xl p-3">
-                  <p className="text-xs text-muted-foreground mb-1">
-                    총 섭취량
-                  </p>
-                  <motion.p
-                    className="text-[24px] text-primary"
-                    key={currentIntake + parseInt(caffeineAmount || "0")}
-                    initial={{ scale: 1.3 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: "spring", stiffness: 200 }}
-                  >
-                    {(currentIntake + parseInt(caffeineAmount || "0")).toFixed(0)}
-                    <span className="text-sm text-muted-foreground">mg</span>
-                  </motion.p>
-                </div>
-                <div className="bg-secondary/30 rounded-xl p-3">
-                  <p className="text-xs text-muted-foreground mb-1">남은 양</p>
-                  <motion.p
-                    className="text-[24px] text-foreground"
-                    key={Math.max(
-                      0,
-                      remainingCaffeine - parseInt(caffeineAmount || "0"),
-                    )}
-                    initial={{ scale: 1.3 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: "spring", stiffness: 200 }}
-                  >
-                    {Math.max(
-                      0,
-                      remainingCaffeine - parseInt(caffeineAmount || "0"),
-                    ).toFixed(0)}
-                    <span className="text-sm text-muted-foreground">mg</span>
-                  </motion.p>
-                </div>
-              </div>
-
-              {currentIntake + parseInt(caffeineAmount || "0") >= 300 &&
-                currentIntake + parseInt(caffeineAmount || "0") < 400 && (
-                  <motion.div
-                    className="mt-3 p-3 bg-yellow-500/10 rounded-xl border border-yellow-500/20"
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <p className="text-sm text-yellow-600 dark:text-yellow-500">
-                      ⚠️ 일일 권장량에 근접하고 있습니다. 섭취를 모니터링
-                      해주세요.
-                    </p>
-                  </motion.div>
-                )}
-
-              {currentIntake + parseInt(caffeineAmount || "0") >= 400 && (
-                <motion.div
-                  className="mt-3 p-3 bg-destructive/10 rounded-xl border border-destructive/20"
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3 }}
-                >
-                  <p className="text-sm text-destructive">
-                    🚨 일일 권장량(400mg)을 초과합니다. 더 작은 사이즈나
-                    디카페인 옵션을 고려해보세요.
-                  </p>
-                </motion.div>
-              )}
-            </Card>
-          </motion.div>
-        )}
-
-        {/* Action Button */}
-        <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-          <Button
-            className="w-full h-14 rounded-2xl bg-primary hover:bg-primary/90"
-            disabled={!caffeineAmount || !selectedBrand}
-            onClick={handleAddCaffeine}
-          >
-            <Plus className="w-5 h-5 mr-2" />
-            오늘의 섭취량에 추가
-          </Button>
         </motion.div>
 
         <div className="h-6" />
