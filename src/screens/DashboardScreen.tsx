@@ -28,6 +28,7 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
     getCaffeineStatus,
     remainingCaffeine,
     entries,
+    addCaffeine, // addCaffeine을 함께 가져옵니다.
   } = useCaffeine();
   const percentage = (currentIntake / dailyLimit) * 100;
   const status = getCaffeineStatus();
@@ -91,6 +92,35 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
 
   const currentStatus = statusConfig[status];
   const StatusIcon = currentStatus.icon;
+
+  // 특정 음료(예: 컴포즈 에스프레소)의 최근 활동 아이콘 이미지 매핑
+  const recentDrinkImages: Record<string, string> = {
+    // 컴포즈 커피
+    "컴포즈-에스프레소":
+      "https://composecoffee.com/files/thumbnails/208/1515x2083.crop.jpg?t=1733792158",
+    "컴포즈-아메리카노":
+      "https://img.danawa.com/prod_img/500000/312/718/img/13718312_1.jpg?_v=20240103134302",
+    "컴포즈-카페라떼":
+      "https://composecoffee.com/files/attach/images/152/459/038/bee8306016d78d10e673d14a6d8e30d8.jpg",
+    "컴포즈-콜드브루":
+      "https://composecoffee.com/files/thumbnails/627/038/1515x2083.crop.jpg?t=1761948671",
+
+    // 메가커피
+    "메가-아메리카노":
+      "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320000925_1742396965069_ekSqAIVc1L.jpg",
+    "메가-카페라떼":
+      "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320004527_1742399127150_aZXw3Wbf4H.jpg",
+    "메가-에스프레소":
+      "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320002019_1742397619030_g5iEBTRsp7.jpg",
+
+    // 스타벅스
+    "스타벅스-아메리카노":
+      "https://img1.kakaocdn.net/thumb/C305x305@2x.fwebp.q82/?fname=https%3A%2F%2Fst.kakaocdn.net%2Fproduct%2Fgift%2Fproduct%2F20231010111814_9a667f9eccc943648797925498bdd8a3.jpg",
+    "스타벅스-카페라떼":
+      "https://img.danawa.com/prod_img/500000/445/034/img/3034445_1.jpg?_v=20251112132218",
+    "스타벅스-에스프레소":
+      "https://www.nespresso.com/shared_res/agility/global/coffees/vl/sku-main-info-product/starbucks-espresso-roast_2x.png?impolicy=medium&imwidth=824&imdensity=1",
+  };
 
   return (
     <div className="flex flex-col h-full bg-background overflow-y-auto">
@@ -173,7 +203,7 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.5, delay: 0.8 }}
                   >
-                    {currentIntake}
+                    {currentIntake.toFixed(0)}
                   </motion.div>
                   <div className="text-sm text-muted-foreground">mg 카페인</div>
                 </motion.div>
@@ -196,7 +226,9 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
                   섭취했어요
                 </p>
                 <p className="text-muted-foreground text-sm">
-                  <span className="text-foreground">{remainingCaffeine}mg</span>{" "}
+                  <span className="text-foreground">
+                    {remainingCaffeine.toFixed(0)}mg
+                  </span>{" "}
                   남음
                 </p>
               </div>
@@ -288,11 +320,32 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
                     exit={{ opacity: 0, x: -20 }}
                     transition={{ type: "spring", stiffness: 300, delay: index * 0.05 }}
                   >
-                    <Card className="p-4 bg-card">
+                    <Card
+                      className="p-4 bg-card"
+                      onClick={() =>
+                        addCaffeine({
+                          brand: entry.brand,
+                          drink: entry.drink,
+                          caffeine: entry.caffeine,
+                        })
+                      }
+                    >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                          <div className="bg-primary/10 rounded-xl p-2">
-                            <Coffee className="w-5 h-5 text-primary" />
+                          <div className="bg-primary/10 rounded-xl p-2 flex items-center justify-center">
+                            {(() => {
+                              const key = `${entry.brand}-${entry.drink}`;
+                              const imgSrc = recentDrinkImages[key];
+                              return imgSrc ? (
+                                <img
+                                  src={imgSrc}
+                                  alt={entry.drink}
+                                  className="w-6 h-6 rounded object-cover"
+                                />
+                              ) : (
+                                <Coffee className="w-5 h-5 text-primary" />
+                              );
+                            })()}
                           </div>
                           <div>
                             <p>{entry.drink}</p>

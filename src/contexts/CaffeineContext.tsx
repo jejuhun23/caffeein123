@@ -26,13 +26,31 @@ const CaffeineContext = createContext<CaffeineContextType | undefined>(
 const DEFAULT_DAILY_LIMIT = 400; // mg (기본값)
 const STORAGE_KEY = "caffeine_tracker_data";
 const ALERT_SHOWN_KEY = "caffeine_alert_shown";
+const CAFFEINE_HALF_LIFE_HOURS = 5; // 카페인 반감기 (5시간 기준)
+
+function calculateDecayedIntake(entries: CaffeineEntry[], now: Date): number {
+  return entries.reduce((total, entry) => {
+    const timestamp = new Date(entry.timestamp).getTime();
+    const diffMs = now.getTime() - timestamp;
+
+    if (diffMs <= 0) return total;
+
+    const hoursElapsed = diffMs / (1000 * 60 * 60);
+    const decayedAmount =
+      entry.caffeine * Math.pow(0.5, hoursElapsed / CAFFEINE_HALF_LIFE_HOURS);
+
+    return total + decayedAmount;
+  }, 0);
+}
 
 export function CaffeineProvider({ children }: { children: ReactNode }) {
-  const [currentIntake, setCurrentIntake] = useState(0);
   const [dailyLimit, setDailyLimit] = useState(DEFAULT_DAILY_LIMIT);
   const [entries, setEntries] = useState<CaffeineEntry[]>([]);
   const [hasShownHighAlert, setHasShownHighAlert] = useState(false);
   const [lastResetDate, setLastResetDate] = useState<string>("");
+  const [now, setNow] = useState<Date>(new Date());
+
+  const currentIntake = calculateDecayedIntake(entries, now);
 
   // Load data from API on mount
   useEffect(() => {
@@ -46,12 +64,11 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        // API에서 현재 카페인 정보 가져오기
+        // API에서 현재 카페인 정보 가져오기 (max_caffeine만 사용)
         const caffeineInfo = await caffeineAPI.getCurrentInfo();
-        setCurrentIntake(caffeineInfo.current_caffeine);
         setDailyLimit(caffeineInfo.max_caffeine); // 사용자별 최대 카페인량 설정
 
-        // 오늘의 섭취 이력 가져오기
+        // 오늘의 섭취 이력 가져오기 (반감기 계산은 entries 기준)
         const history = await caffeineAPI.getTodayHistory();
         const todayEntries: CaffeineEntry[] = history.map((h) => ({
           id: h.history_id.toString(),
@@ -97,8 +114,16 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
   }, [currentIntake, entries]);
 
+  // Tick "now" so that 반감기 계산이 주기적으로 갱신되도록 함
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 60_000); // 1분마다 갱신
+
+    return () => clearInterval(timer);
+  }, []);
+
   const resetDailyData = (date: string) => {
-    setCurrentIntake(0);
     setEntries([]);
     setLastResetDate(date);
     setHasShownHighAlert(false);
@@ -122,6 +147,16 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
   const addCaffeine = async (
     entry: Omit<CaffeineEntry, "id" | "timestamp">,
   ) => {
+    const projectedIntake = currentIntake + entry.caffeine;
+
+    // 일일 권장량 초과 시 경고만 표시하고 등록은 허용
+    if (projectedIntake > dailyLimit) {
+      toast.warning("일일 권장량 초과 예정", {
+        description: `이번 음료를 추가하면 일일 권장량(${dailyLimit}mg)을 초과합니다. 건강에 유의하세요.`,
+        duration: 5000,
+      });
+    }
+
     const token = getToken();
 
     if (!token) {
@@ -131,9 +166,7 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
         id: Date.now().toString(),
         timestamp: new Date(),
       };
-      const newIntake = currentIntake + entry.caffeine;
       setEntries((prev) => [...prev, newEntry]);
-      setCurrentIntake(newIntake);
       toast.success(`${entry.drink} 추가됨`, {
         description: `+${entry.caffeine}mg 카페인`,
       });
@@ -154,20 +187,18 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
         timestamp: new Date(),
       };
 
-      const newIntake = response.caffeineInfo.current_caffeine;
-      const previousStatus = getCaffeineStatus();
-
-      setEntries((prev) => [...prev, newEntry]);
-      setCurrentIntake(newIntake);
+      const updatedEntries = [...entries, newEntry];
+      setEntries(updatedEntries);
 
       // Show success toast
       toast.success(`${entry.drink} 추가됨`, {
         description: `+${entry.caffeine}mg 카페인`,
       });
 
-      // Check if we need to show high alert
+      // Check if we need to show high alert (반감기 적용된 현재 섭취량 기준)
+      const newIntake = calculateDecayedIntake(updatedEntries, new Date());
       const percentage = (newIntake / dailyLimit) * 100;
-      if (percentage >= 75 && !hasShownHighAlert && previousStatus !== "high") {
+      if (percentage >= 75 && !hasShownHighAlert) {
         setHasShownHighAlert(true);
         const today = new Date().toDateString();
         localStorage.setItem(

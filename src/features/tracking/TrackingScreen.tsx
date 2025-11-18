@@ -31,6 +31,52 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
   const [caffeineAmount, setCaffeineAmount] = useState("");
   const [loading, setLoading] = useState(true);
 
+  // 브랜드별 로고 매핑 (이미지 파일은 public 또는 assets 경로에 추가 필요)
+  const brandLogos: Record<string, string> = {
+    메가:
+      "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzR0wjnOUmM_UAQUxykbmyBHAhxUCxAkIZUw&s",
+    스타벅스: "https://i.namu.wiki/i/9p8OVxJTce_f2HnuZF1QOU6qMSHqXBHdkcx3q_hlGxvhcyaOXKxBVyoDkeg-Cb4Nx2p60W0AUh6RzjAH59vHwQ.svg",
+    컴포즈:
+      "https://logo-resources.thevc.kr/organizations/200x200/790852d50c38093de194f6812c293d68d3bf1ab8b40ef405a391f2add378072b_1719894440052977.jpg",
+  };
+
+  // 특정 메뉴(예: 컴포즈 아메리카노 regular) 이미지 매핑
+  const menuImages: Record<string, string> = {
+    "메가-아메리카노-regular":
+    "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320000925_1742396965069_ekSqAIVc1L.jpg",
+    "메가-아메리카노-large":
+    "https://cdn.dailycnc.com/news/photo/201607/58081_167995_1856.jpg",
+    "메가-에스프레소-regular":
+    "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320002019_1742397619030_g5iEBTRsp7.jpg",
+    "메가-카페라떼-regular":
+    "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320004527_1742399127150_aZXw3Wbf4H.jpg",
+    "메가-카페라떼-large":
+    "https://img2.joongna.com/cafe-article-data/live/2024/01/09/1034198834/1704760360421_000_TWRPy_main.jpg",
+    "스타벅스-아메리카노-small":
+      "https://cdn.thescoop.co.kr/news/photo/201208/2696_1638_425.jpg",
+    "스타벅스-아메리카노-regular":
+    "https://img1.kakaocdn.net/thumb/C305x305@2x.fwebp.q82/?fname=https%3A%2F%2Fst.kakaocdn.net%2Fproduct%2Fgift%2Fproduct%2F20231010111814_9a667f9eccc943648797925498bdd8a3.jpg",
+    "스타벅스-에스프레소-small":
+    "https://www.nespresso.com/shared_res/agility/global/coffees/vl/sku-main-info-product/starbucks-espresso-roast_2x.png?impolicy=medium&imwidth=824&imdensity=1",  
+    "스타벅스-카페라떼-small":
+    "https://mblogthumb-phinf.pstatic.net/MjAxODA1MThfMjg1/MDAxNTI2NjIxNTEwOTQw.17fNqNehHftDP6zH3EKeMwup9MlJqEQo159MhuPL0SYg.9EDKswq-83AEaoxLc4MIfCMaqYt-XcrBRFxDL_faT-sg.JPEG.realitypilates/20180518_143057.jpg?type=w800",
+    "스타벅스-카페라떼-regular":
+    "https://img.danawa.com/prod_img/500000/445/034/img/3034445_1.jpg?_v=20251112132218",
+    "스타벅스-카페라떼-large":
+    "https://media.bunjang.co.kr/product/149794987_1_1616651502_w360.jpg",
+    "컴포즈-아메리카노-regular":
+      "https://img.danawa.com/prod_img/500000/312/718/img/13718312_1.jpg?_v=20240103134302",
+    "컴포즈-아메리카노-large":
+      "https://composecoffee.com/files/attach/images/152/253/097/e697ebc13a026e224f0f149d2e777668.jpg",
+    "컴포즈-에스프레소-regular":
+      "https://composecoffee.com/files/thumbnails/208/1515x2083.crop.jpg?t=1733792158",
+    // 카페라떼 (regular) 이미지 - 사용자 제공 data URL
+    "컴포즈-카페라떼-regular":
+      "https://composecoffee.com/files/attach/images/152/459/038/bee8306016d78d10e673d14a6d8e30d8.jpg",
+    "컴포즈-콜드브루-regular":
+    "https://composecoffee.com/files/thumbnails/627/038/1515x2083.crop.jpg?t=1761948671"
+  };
+
   // DB에서 브랜드 목록 로드
   useEffect(() => {
     const loadBrands = async () => {
@@ -57,7 +103,16 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
 
       try {
         const data = await menuAPI.getMenusByBrand(parseInt(selectedBrand));
-        setMenus(data);
+        // 같은 메뉴 이름 + 사이즈는 하나만 보이도록 중복 제거
+        const seen = new Set<string>();
+        const uniqueMenus = data.filter((menu: any) => {
+          const key = `${menu.menu_name}-${menu.size}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+
+        setMenus(uniqueMenus);
       } catch (error) {
         console.error("Failed to load menus:", error);
         toast.error("메뉴 목록을 불러올 수 없습니다.");
@@ -77,6 +132,10 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
   const handleAddCaffeine = () => {
     if (!caffeineAmount || !selectedBrand) return;
 
+    const amount = parseInt(caffeineAmount);
+    if (Number.isNaN(amount) || amount <= 0) return;
+
+    // 일일 권장량 초과 시 경고는 CaffeineContext에서 처리하므로 여기서는 제거
     const brandName =
       brands.find((b) => b.brand_id.toString() === selectedBrand)?.brand_name ||
       "Unknown";
@@ -85,7 +144,7 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
     addCaffeine({
       brand: brandName,
       drink: menuName,
-      caffeine: parseInt(caffeineAmount),
+      caffeine: amount,
     });
 
     // Reset form
@@ -143,7 +202,7 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 200 }}
                   >
-                    {remainingCaffeine}
+                    {remainingCaffeine.toFixed(0)}
                   </motion.span>
                   <span className="text-muted-foreground">mg</span>
                 </div>
@@ -164,21 +223,43 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
         >
           <div className="space-y-2">
             <Label htmlFor="brand">브랜드 선택</Label>
-            <Select value={selectedBrand} onValueChange={setSelectedBrand}>
-              <SelectTrigger id="brand" className="h-12 rounded-xl bg-card">
-                <SelectValue placeholder="커피 브랜드를 선택하세요..." />
-              </SelectTrigger>
-              <SelectContent>
-                {brands.map((brand) => (
-                  <SelectItem
-                    key={brand.brand_id}
-                    value={brand.brand_id.toString()}
-                  >
-                    <span>{brand.brand_name}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-3">
+              <Select value={selectedBrand} onValueChange={setSelectedBrand}>
+                <SelectTrigger id="brand" className="h-12 rounded-xl bg-card">
+                  <SelectValue placeholder="커피 브랜드를 선택하세요..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {brands.map((brand) => (
+                    <SelectItem
+                      key={brand.brand_id}
+                      value={brand.brand_id.toString()}
+                    >
+                      <span>{brand.brand_name}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* 선택된 브랜드 로고 표시 */}
+              {selectedBrand && (() => {
+                const currentBrand = brands.find(
+                  (b) => b.brand_id.toString() === selectedBrand,
+                );
+                const logoSrc = currentBrand
+                  ? brandLogos[currentBrand.brand_name]
+                  : undefined;
+
+                return (
+                  logoSrc && (
+                    <img
+                      src={logoSrc}
+                      alt={`${currentBrand?.brand_name} 로고`}
+                      className="w-8 h-8 rounded-md object-contain bg-white"
+                    />
+                  )
+                );
+              })()}
+            </div>
           </div>
 
           {selectedBrand && menus.length > 0 && (
@@ -214,6 +295,27 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
                   ))}
                 </SelectContent>
               </Select>
+
+               {/* 선택된 메뉴 이미지 (컴포즈 아메리카노 regular 등) */}
+               {selectedMenu && (() => {
+                 const currentBrand = brands.find(
+                   (b) => b.brand_id.toString() === selectedBrand,
+                 );
+                 const key = `${currentBrand?.brand_name}-${selectedMenu.menu_name}-${selectedMenu.size}`;
+                 const imgSrc = key && menuImages[key];
+
+                 return (
+                   imgSrc && (
+                     <div className="mt-3 flex justify-center">
+                       <img
+                         src={imgSrc}
+                         alt={`${currentBrand?.brand_name} ${selectedMenu.menu_name}`}
+                         className="w-32 h-32 rounded-xl object-cover bg-white shadow-sm"
+                       />
+                     </div>
+                   )
+                 );
+               })()}
             </motion.div>
           )}
 
@@ -281,7 +383,7 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 200 }}
                   >
-                    {currentIntake + parseInt(caffeineAmount || "0")}
+                    {(currentIntake + parseInt(caffeineAmount || "0")).toFixed(0)}
                     <span className="text-sm text-muted-foreground">mg</span>
                   </motion.p>
                 </div>
@@ -300,7 +402,7 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
                     {Math.max(
                       0,
                       remainingCaffeine - parseInt(caffeineAmount || "0"),
-                    )}
+                    ).toFixed(0)}
                     <span className="text-sm text-muted-foreground">mg</span>
                   </motion.p>
                 </div>
