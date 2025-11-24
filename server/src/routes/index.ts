@@ -12,6 +12,7 @@ import {
   getHistory,
   getCurrentCaffeineInfo,
   updateCaffeineInfo,
+  deleteCaffeineIntake,
 } from "@/controllers/caffeineController";
 import { getProfile, updateProfile } from "@/controllers/profileController";
 import {
@@ -34,6 +35,32 @@ import { authenticateToken } from "@/middleware/auth";
 
 const router = express.Router();
 
+// API 루트 엔드포인트
+router.get("/", (req, res) => {
+  res.json({
+    message: "Caffeine Advisor API",
+    version: "1.0.0",
+    endpoints: {
+      auth: ["/auth/signup", "/auth/login"],
+      menus: ["/brands", "/brands/:brandId/menus", "/menus", "/menus/search"],
+      caffeine: [
+        "/caffeine/intake",
+        "/caffeine/today",
+        "/caffeine/history",
+        "/caffeine/info",
+      ],
+      profile: ["/profile"],
+      friends: [
+        "/friends/search",
+        "/friends",
+        "/friends/:friendId",
+        "/friend-requests",
+      ],
+      chat: ["/chat/rooms", "/chat/messages", "/chat/rooms/:roomId/messages"],
+    },
+  });
+});
+
 // 인증 라우트 (토큰 불필요)
 router.post("/auth/signup", signup);
 router.post("/auth/login", login);
@@ -46,6 +73,7 @@ router.get("/menus/search", searchMenus);
 
 // 카페인 라우트 (인증 필요)
 router.post("/caffeine/intake", authenticateToken, addCaffeineIntake);
+router.delete("/caffeine/intake/:historyId", authenticateToken, deleteCaffeineIntake);
 router.get("/caffeine/today", authenticateToken, getTodayHistory);
 router.get("/caffeine/history", authenticateToken, getHistory);
 router.get("/caffeine/info", authenticateToken, getCurrentCaffeineInfo);

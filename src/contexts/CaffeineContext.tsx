@@ -7,13 +7,15 @@ import {
 } from "react";
 import { toast } from "sonner";
 import type { CaffeineEntry, StatusType } from "@/types";
-import { caffeineAPI, getToken, friendAPI } from "@/lib/api";
+import { caffeineAPI, getToken } from "@/lib/api";
 
 interface CaffeineContextType {
   currentIntake: number;
   dailyLimit: number;
   entries: CaffeineEntry[];
   addCaffeine: (entry: Omit<CaffeineEntry, "id" | "timestamp">) => void;
+  removeCaffeine: (entryId: string) => void;
+  removeMultipleCaffeine: (entryIds: string[]) => void;
   getCaffeineStatus: () => StatusType;
   remainingCaffeine: number;
   hasShownHighAlert: boolean;
@@ -179,20 +181,22 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
 
     try {
       // API를 통해 DB에 저장
-      const response = await caffeineAPI.addIntake({
+      await caffeineAPI.addIntake({
         brand_name: entry.brand,
         menu_name: entry.drink,
         caffeine_mg: entry.caffeine,
       });
 
-      const newEntry: CaffeineEntry = {
-        ...entry,
-        id: Date.now().toString(),
-        timestamp: new Date(),
-      };
-
-      const updatedEntries = [...entries, newEntry];
-      setEntries(updatedEntries);
+      // 서버에서 최신 히스토리를 가져와서 동기화
+      const history = await caffeineAPI.getTodayHistory();
+      const todayEntries: CaffeineEntry[] = history.map((h) => ({
+        id: h.history_id.toString(),
+        brand: h.brand_name,
+        drink: h.menu_name,
+        caffeine: h.caffeine_mg,
+        timestamp: new Date(h.drinked_at),
+      }));
+      setEntries(todayEntries);
       
       // 즉시 화면 업데이트를 위해 now 상태 갱신
       setNow(new Date());
@@ -203,7 +207,7 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
       });
 
       // Check if we need to show high alert (반감기 적용된 현재 섭취량 기준)
-      const newIntake = calculateDecayedIntake(updatedEntries, new Date());
+      const newIntake = calculateDecayedIntake(todayEntries, new Date());
       const percentage = (newIntake / dailyLimit) * 100;
       if (percentage >= 75 && !hasShownHighAlert) {
         setHasShownHighAlert(true);
@@ -268,6 +272,87 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const removeCaffeine = async (entryId: string) => {
+    const token = getToken();
+    const entryToRemove = entries.find((e) => e.id === entryId);
+
+    if (!entryToRemove) {
+      toast.error("삭제할 기록을 찾을 수 없습니다.");
+      return;
+    }
+
+    if (!token) {
+      // 로그인하지 않은 경우 로컬에서만 삭제
+      setEntries((prev) => prev.filter((e) => e.id !== entryId));
+      setNow(new Date());
+      toast.success(`${entryToRemove.drink} 삭제됨`, {
+        description: `-${entryToRemove.caffeine}mg 카페인`,
+      });
+      return;
+    }
+
+    try {
+      // API를 통해 DB에서 삭제
+      await caffeineAPI.deleteIntake(parseInt(entryId));
+
+      setEntries((prev) => prev.filter((e) => e.id !== entryId));
+      setNow(new Date());
+
+      toast.success(`${entryToRemove.drink} 삭제됨`, {
+        description: `-${entryToRemove.caffeine}mg 카페인`,
+      });
+    } catch (error) {
+      console.error("Failed to remove caffeine:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "카페인 기록 삭제 중 오류가 발생했습니다.",
+      );
+    }
+  };
+
+  const removeMultipleCaffeine = async (entryIds: string[]) => {
+    if (entryIds.length === 0) {
+      toast.error("삭제할 항목을 선택해주세요.");
+      return;
+    }
+
+    const token = getToken();
+    const entriesToRemove = entries.filter((e) => entryIds.includes(e.id));
+
+    if (entriesToRemove.length === 0) {
+      toast.error("삭제할 기록을 찾을 수 없습니다.");
+      return;
+    }
+
+    if (!token) {
+      // 로그인하지 않은 경우 로컬에서만 삭제
+      setEntries((prev) => prev.filter((e) => !entryIds.includes(e.id)));
+      setNow(new Date());
+      toast.success(`${entriesToRemove.length}개 항목 삭제됨`);
+      return;
+    }
+
+    try {
+      // API를 통해 DB에서 삭제 (병렬 처리)
+      await Promise.all(
+        entryIds.map((id) => caffeineAPI.deleteIntake(parseInt(id)))
+      );
+
+      setEntries((prev) => prev.filter((e) => !entryIds.includes(e.id)));
+      setNow(new Date());
+
+      toast.success(`${entriesToRemove.length}개 항목 삭제됨`);
+    } catch (error) {
+      console.error("Failed to remove caffeine:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "카페인 기록 삭제 중 오류가 발생했습니다.",
+      );
+    }
+  };
+
   const remainingCaffeine = Math.max(0, dailyLimit - currentIntake);
 
   return (
@@ -277,6 +362,8 @@ export function CaffeineProvider({ children }: { children: ReactNode }) {
         dailyLimit,
         entries,
         addCaffeine,
+        removeCaffeine,
+        removeMultipleCaffeine,
         getCaffeineStatus,
         remainingCaffeine,
         hasShownHighAlert,

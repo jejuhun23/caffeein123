@@ -170,3 +170,46 @@ export const updateCaffeineInfo = async (req: Request, res: Response) => {
       .json({ error: "카페인 정보 업데이트 중 오류가 발생했습니다." });
   }
 };
+
+// 카페인 섭취 기록 삭제
+export const deleteCaffeineIntake = async (req: Request, res: Response) => {
+  try {
+    const memberId = (req as any).user.memberId;
+    const { historyId } = req.params;
+
+    // 삭제할 기록 조회 (본인 기록인지 확인 및 카페인량 가져오기)
+    const [history] = await pool.query(
+      "SELECT * FROM caffeine_history WHERE history_id = ? AND member_id = ?",
+      [historyId, memberId],
+    );
+
+    if (!Array.isArray(history) || history.length === 0) {
+      return res.status(404).json({ error: "삭제할 기록을 찾을 수 없습니다." });
+    }
+
+    const record = history[0] as any;
+    const caffeineAmount = record.caffeine_mg;
+
+    // 기록 삭제
+    await pool.query(
+      "DELETE FROM caffeine_history WHERE history_id = ? AND member_id = ?",
+      [historyId, memberId],
+    );
+
+    // 현재 누적 카페인 감소 (0 미만으로 내려가지 않도록)
+    await pool.query(
+      `UPDATE members_caffeine 
+       SET current_caffeine = GREATEST(0, current_caffeine - ?), 
+           updated_at = NOW() 
+       WHERE member_id = ?`,
+      [caffeineAmount, memberId],
+    );
+
+    res.json({
+      message: "카페인 섭취 기록이 삭제되었습니다.",
+    });
+  } catch (error) {
+    console.error("Delete caffeine error:", error);
+    res.status(500).json({ error: "카페인 기록 삭제 중 오류가 발생했습니다." });
+  }
+};

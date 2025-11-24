@@ -242,6 +242,14 @@ export const caffeineAPI = {
       body: JSON.stringify(data),
     });
   },
+
+  deleteIntake: async (historyId: number) => {
+    return apiRequest<{
+      message: string;
+    }>(`/caffeine/intake/${historyId}`, {
+      method: "DELETE",
+    });
+  },
 };
 
 // 프로필 API

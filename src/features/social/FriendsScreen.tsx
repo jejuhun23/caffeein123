@@ -70,10 +70,22 @@ export function FriendsScreen({ onBack, onFriendClick }: FriendsScreenProps) {
       console.log("친구 목록 로드 시작...");
       const data = await friendAPI.getFriends();
       console.log("친구 목록 로드 완료:", data.friends);
-      setFriends(data.friends);
+      setFriends(data.friends || []);
     } catch (error: any) {
       console.error("친구 목록 로드 실패:", error);
-      toast.error("친구 목록을 불러오는데 실패했습니다.");
+      // 서버 에러가 발생해도 빈 배열로 설정하여 UI가 정상 작동하도록 함
+      setFriends([]);
+      
+      // 에러 메시지를 더 자세히 표시
+      if (error.message) {
+        toast.error("친구 목록 로드 실패", {
+          description: error.message,
+        });
+      } else {
+        toast.error("친구 목록을 불러오는데 실패했습니다.", {
+          description: "서버 연결을 확인해주세요.",
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -82,9 +94,11 @@ export function FriendsScreen({ onBack, onFriendClick }: FriendsScreenProps) {
   const loadFriendRequests = async () => {
     try {
       const data = await friendAPI.getFriendRequests();
-      setFriendRequests(data.requests);
+      setFriendRequests(data.requests || []);
     } catch (error: any) {
       console.error("친구 요청 로드 실패:", error);
+      // 에러 발생 시 빈 배열로 설정
+      setFriendRequests([]);
     }
   };
 

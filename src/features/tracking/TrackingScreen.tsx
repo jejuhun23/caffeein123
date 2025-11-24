@@ -2,7 +2,6 @@ import { motion } from "motion/react";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -11,10 +10,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ChevronLeft, Coffee, Plus, TrendingDown } from "lucide-react";
+import { ChevronLeft, TrendingDown } from "lucide-react";
 import { useCaffeine } from "@/contexts/CaffeineContext";
 import { menuAPI } from "@/lib/api";
 import { toast } from "sonner";
+import { getBrandLogo, getMenuImage } from "@/constants/images";
 
 interface TrackingScreenProps {
   onBack: () => void;
@@ -31,55 +31,6 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
   const [caffeineAmount, setCaffeineAmount] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // 브랜드별 로고 매핑 (이미지 파일은 public 또는 assets 경로에 추가 필요)
-  const brandLogos: Record<string, string> = {
-    메가:
-      "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzR0wjnOUmM_UAQUxykbmyBHAhxUCxAkIZUw&s",
-    스타벅스: "https://i.namu.wiki/i/9p8OVxJTce_f2HnuZF1QOU6qMSHqXBHdkcx3q_hlGxvhcyaOXKxBVyoDkeg-Cb4Nx2p60W0AUh6RzjAH59vHwQ.svg",
-    컴포즈:
-      "https://logo-resources.thevc.kr/organizations/200x200/790852d50c38093de194f6812c293d68d3bf1ab8b40ef405a391f2add378072b_1719894440052977.jpg",
-  };
-
-  // 특정 메뉴(예: 컴포즈 아메리카노 regular) 이미지 매핑
-  const menuImages: Record<string, string> = {
-    "메가-아메리카노-regular":
-    "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320000925_1742396965069_ekSqAIVc1L.jpg",
-    "메가-아메리카노-large":
-    "https://cdn.dailycnc.com/news/photo/201607/58081_167995_1856.jpg",
-    "메가-에스프레소-regular":
-    "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320002019_1742397619030_g5iEBTRsp7.jpg",
-    "메가-카페라떼-regular":
-    "https://img.79plus.co.kr/megahp/manager/upload/menu/20250320004527_1742399127150_aZXw3Wbf4H.jpg",
-    "메가-카페라떼-large":
-    "https://img2.joongna.com/cafe-article-data/live/2024/01/09/1034198834/1704760360421_000_TWRPy_main.jpg",
-    "스타벅스-아메리카노-small":
-      "https://cdn.thescoop.co.kr/news/photo/201208/2696_1638_425.jpg",
-    "스타벅스-아메리카노-regular":
-    "https://img1.kakaocdn.net/thumb/C305x305@2x.fwebp.q82/?fname=https%3A%2F%2Fst.kakaocdn.net%2Fproduct%2Fgift%2Fproduct%2F20231010111814_9a667f9eccc943648797925498bdd8a3.jpg",
-    "스타벅스-아메리카노-large":
-    "https://image.istarbucks.co.kr/upload/store/skuimg/2021/04/[9200000002487]_20210426091745467.jpg",
-    "스타벅스-에스프레소-small":
-    "https://www.nespresso.com/shared_res/agility/global/coffees/vl/sku-main-info-product/starbucks-espresso-roast_2x.png?impolicy=medium&imwidth=824&imdensity=1",  
-    "스타벅스-카페라떼-small":
-    "https://image.istarbucks.co.kr/upload/store/skuimg/2024/09/[9200000005520]_20240919155241398.jpg",
-    "스타벅스-카페라떼-regular":
-    "https://image.istarbucks.co.kr/upload/store/skuimg/2024/09/[9200000005520]_20240919155241398.jpg",
-    "스타벅스-카페라떼-large":
-    "https://image.istarbucks.co.kr/upload/store/skuimg/2024/09/[9200000005520]_20240919155241398.jpg",
-    "컴포즈-아메리카노-regular":
-      "https://img.danawa.com/prod_img/500000/312/718/img/13718312_1.jpg?_v=20240103134302",
-    "컴포즈-아메리카노-large":
-      "https://composecoffee.com/files/attach/images/152/253/097/e697ebc13a026e224f0f149d2e777668.jpg",
-    "컴포즈-에스프레소-regular":
-      "https://composecoffee.com/files/thumbnails/208/1515x2083.crop.jpg?t=1733792158",
-    // 카페라떼 (regular) 이미지 - 사용자 제공 data URL
-    "컴포즈-카페라떼-regular":
-      "https://composecoffee.com/files/attach/images/152/459/038/bee8306016d78d10e673d14a6d8e30d8.jpg",
-    "컴포즈-콜드브루-regular":
-    "https://composecoffee.com/files/thumbnails/627/038/1515x2083.crop.jpg?t=1761948671"
-  };
-
-  // DB에서 브랜드 목록 로드
   useEffect(() => {
     const loadBrands = async () => {
       try {
@@ -95,17 +46,15 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
     loadBrands();
   }, []);
 
-  // 브랜드 선택 시 해당 브랜드의 메뉴 로드
   useEffect(() => {
-    const loadMenus = async () => {
-      if (!selectedBrand) {
-        setMenus([]);
-        return;
-      }
+    if (!selectedBrand) {
+      setMenus([]);
+      return;
+    }
 
+    const loadMenus = async () => {
       try {
         const data = await menuAPI.getMenusByBrand(parseInt(selectedBrand));
-        // 같은 메뉴 이름 + 사이즈는 하나만 보이도록 중복 제거
         const seen = new Set<string>();
         const uniqueMenus = data.filter((menu: any) => {
           const key = `${menu.menu_name}-${menu.size}`;
@@ -113,7 +62,6 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
           seen.add(key);
           return true;
         });
-
         setMenus(uniqueMenus);
       } catch (error) {
         console.error("Failed to load menus:", error);
@@ -137,22 +85,13 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
     const amount = parseInt(caffeineAmount);
     if (Number.isNaN(amount) || amount <= 0) return;
 
-    // 일일 권장량 초과 시 경고는 CaffeineContext에서 처리하므로 여기서는 제거
-    const brandName =
-      brands.find((b) => b.brand_id.toString() === selectedBrand)?.brand_name ||
-      "Unknown";
+    const brandName = brands.find((b) => b.brand_id.toString() === selectedBrand)?.brand_name || "Unknown";
     const menuName = selectedMenu?.menu_name || "Custom Drink";
 
-    addCaffeine({
-      brand: brandName,
-      drink: menuName,
-      caffeine: amount,
-    });
+    addCaffeine({ brand: brandName, drink: menuName, caffeine: amount });
 
-    // Reset form to allow adding more drinks
     setSelectedMenu(null);
     setCaffeineAmount("");
-    // Keep selectedBrand so user can quickly add another drink from same brand
   };
 
   return (
@@ -237,24 +176,16 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
                 </SelectContent>
               </Select>
 
-              {/* 선택된 브랜드 로고 표시 */}
               {selectedBrand && (() => {
-                const currentBrand = brands.find(
-                  (b) => b.brand_id.toString() === selectedBrand,
-                );
-                const logoSrc = currentBrand
-                  ? brandLogos[currentBrand.brand_name]
-                  : undefined;
-
-                return (
-                  logoSrc && (
-                    <img
-                      src={logoSrc}
-                      alt={`${currentBrand?.brand_name} 로고`}
-                      className="w-8 h-8 rounded-md object-contain bg-white"
-                    />
-                  )
-                );
+                const brand = brands.find((b) => b.brand_id.toString() === selectedBrand);
+                const logoSrc = brand ? getBrandLogo(brand.brand_name) : undefined;
+                return logoSrc ? (
+                  <img
+                    src={logoSrc}
+                    alt={`${brand?.brand_name} 로고`}
+                    className="w-8 h-8 rounded-md object-contain bg-white"
+                  />
+                ) : null;
               })()}
             </div>
           </div>
@@ -293,31 +224,25 @@ export function TrackingScreen({ onBack }: TrackingScreenProps) {
                 </SelectContent>
               </Select>
 
-               {/* 선택된 메뉴 이미지 (컴포즈 아메리카노 regular 등) */}
-               {selectedMenu && (() => {
-                 const currentBrand = brands.find(
-                   (b) => b.brand_id.toString() === selectedBrand,
-                 );
-                 const key = `${currentBrand?.brand_name}-${selectedMenu.menu_name}-${selectedMenu.size}`;
-                 const imgSrc = key && menuImages[key];
-
-                 return (
-                   imgSrc && (
-                     <motion.div 
-                       className="mt-3 flex justify-center"
-                       whileHover={{ scale: 1.05 }}
-                       whileTap={{ scale: 0.95 }}
-                     >
-                       <img
-                         src={imgSrc}
-                         alt={`${currentBrand?.brand_name} ${selectedMenu.menu_name}`}
-                         className="w-32 h-32 rounded-xl object-cover bg-white shadow-sm cursor-pointer hover:shadow-lg transition-shadow"
-                         onClick={handleAddCaffeine}
-                       />
-                     </motion.div>
-                   )
-                 );
-               })()}
+              {selectedMenu && (() => {
+                const brand = brands.find((b) => b.brand_id.toString() === selectedBrand);
+                const imgSrc = brand ? getMenuImage(brand.brand_name, selectedMenu.menu_name, selectedMenu.size) : undefined;
+                
+                return imgSrc ? (
+                  <motion.div 
+                    className="mt-3 flex justify-center"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <img
+                      src={imgSrc}
+                      alt={`${brand?.brand_name} ${selectedMenu.menu_name}`}
+                      className="w-32 h-32 rounded-xl object-cover bg-white shadow-sm cursor-pointer hover:shadow-lg transition-shadow"
+                      onClick={handleAddCaffeine}
+                    />
+                  </motion.div>
+                ) : null;
+              })()}
             </motion.div>
           )}
         </motion.div>

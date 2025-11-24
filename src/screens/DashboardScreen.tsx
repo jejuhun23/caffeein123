@@ -10,6 +10,10 @@ import {
   Shield,
   AlertTriangle,
   AlertCircle,
+  X,
+  Trash2,
+  CheckSquare,
+  Square,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { CaffeineHalfLifeCurve } from "@/features/caffeine/CaffeineHalfLifeCurve";
@@ -29,7 +33,9 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
     getCaffeineStatus,
     remainingCaffeine,
     entries,
-    addCaffeine, // addCaffeine을 함께 가져옵니다.
+    addCaffeine,
+    removeCaffeine,
+    removeMultipleCaffeine,
   } = useCaffeine();
   const percentage = (currentIntake / dailyLimit) * 100;
   const status = getCaffeineStatus();
@@ -37,6 +43,10 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
   // 사용자 정보 가져오기
   const [userName, setUserName] = useState("홍길동");
   const [currentDate, setCurrentDate] = useState("");
+  
+  // 선택 모드 상태
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
     // localStorage에서 사용자 정보 가져오기
@@ -323,7 +333,68 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
         >
-          <h3 className="mb-3 text-[18px]">최근 활동</h3>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[18px]">최근 활동</h3>
+            {entries.length > 0 && (
+              <div className="flex items-center gap-2">
+                {isSelectionMode ? (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const visibleEntries = entries.slice().reverse().slice(0, 5);
+                        if (selectedIds.length === visibleEntries.length) {
+                          setSelectedIds([]);
+                        } else {
+                          setSelectedIds(visibleEntries.map(e => e.id));
+                        }
+                      }}
+                      className="text-xs"
+                    >
+                      {selectedIds.length === entries.slice().reverse().slice(0, 5).length ? "전체 해제" : "전체 선택"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setIsSelectionMode(false);
+                        setSelectedIds([]);
+                      }}
+                      className="text-xs"
+                    >
+                      취소
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        if (selectedIds.length > 0) {
+                          removeMultipleCaffeine(selectedIds);
+                          setSelectedIds([]);
+                          setIsSelectionMode(false);
+                        }
+                      }}
+                      disabled={selectedIds.length === 0}
+                      className="text-xs"
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" />
+                      삭제 ({selectedIds.length})
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsSelectionMode(true)}
+                    className="text-xs"
+                  >
+                    선택
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
           {entries.length > 0 ? (
             <div className="space-y-2">
               {entries
@@ -340,17 +411,44 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
                     transition={{ type: "spring", stiffness: 300, delay: index * 0.05 }}
                   >
                     <Card
-                      className="p-4 bg-card"
-                      onClick={() =>
-                        addCaffeine({
-                          brand: entry.brand,
-                          drink: entry.drink,
-                          caffeine: entry.caffeine,
-                        })
-                      }
+                      className={`p-4 bg-card ${isSelectionMode ? "cursor-pointer" : ""}`}
+                      onClick={() => {
+                        if (isSelectionMode) {
+                          if (selectedIds.includes(entry.id)) {
+                            setSelectedIds(selectedIds.filter(id => id !== entry.id));
+                          } else {
+                            setSelectedIds([...selectedIds, entry.id]);
+                          }
+                        } else {
+                          addCaffeine({
+                            brand: entry.brand,
+                            drink: entry.drink,
+                            caffeine: entry.caffeine,
+                          });
+                        }
+                      }}
                     >
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
+                        <div className="flex items-center space-x-3 flex-1">
+                          {isSelectionMode && (
+                            <div 
+                              className="flex items-center justify-center"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (selectedIds.includes(entry.id)) {
+                                  setSelectedIds(selectedIds.filter(id => id !== entry.id));
+                                } else {
+                                  setSelectedIds([...selectedIds, entry.id]);
+                                }
+                              }}
+                            >
+                              {selectedIds.includes(entry.id) ? (
+                                <CheckSquare className="w-5 h-5 text-primary" />
+                              ) : (
+                                <Square className="w-5 h-5 text-muted-foreground" />
+                              )}
+                            </div>
+                          )}
                           <div className="bg-primary/10 rounded-xl p-2 flex items-center justify-center">
                             {(() => {
                               const key = `${entry.brand}-${entry.drink}`;
@@ -366,22 +464,37 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
                               );
                             })()}
                           </div>
-                          <div>
+                          <div className="flex-1">
                             <p>{entry.drink}</p>
                             <p className="text-xs text-muted-foreground">
                               {entry.brand} • {entry.caffeine}mg
                             </p>
                           </div>
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(entry.timestamp).toLocaleTimeString(
-                            "ko-KR",
-                            {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            },
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(entry.timestamp).toLocaleTimeString(
+                              "ko-KR",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              },
+                            )}
+                          </span>
+                          {!isSelectionMode && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 rounded-full hover:bg-destructive/10 hover:text-destructive"
+                              onClick={(e: React.MouseEvent) => {
+                                e.stopPropagation();
+                                removeCaffeine(entry.id);
+                              }}
+                            >
+                              <X className="w-4 h-4" />
+                            </Button>
                           )}
-                        </span>
+                        </div>
                       </div>
                     </Card>
                   </motion.div>

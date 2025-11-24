@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { OnboardingScreen } from "@/screens/OnboardingScreen";
 import { DashboardScreen } from "@/screens/DashboardScreen";
 import { AIChatbotScreen } from "@/features/ai-chatbot/AIChatbotScreen";
@@ -11,11 +11,25 @@ import { BottomNavigation } from "@/components/common/BottomNavigation";
 import { CaffeineProvider } from "@/contexts/CaffeineContext";
 import { Toaster } from "@/components/ui/sonner";
 import type { Friend, Nullable } from "@/types";
+import { getToken } from "@/lib/api";
 
 export default function App() {
   const [hasOnboarded, setHasOnboarded] = useState(false);
   const [activeScreen, setActiveScreen] = useState("home");
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // 초기 로드 시 로그인 상태 확인
+  useEffect(() => {
+    const token = getToken();
+    const isGuest = localStorage.getItem("is_guest") === "true";
+    
+    if (token || isGuest) {
+      setHasOnboarded(true);
+    }
+    
+    setIsLoading(false);
+  }, []);
 
   const handleGetStarted = () => {
     setHasOnboarded(true);
@@ -42,7 +56,22 @@ export default function App() {
   const handleLogout = () => {
     setHasOnboarded(false);
     setActiveScreen("home");
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user_profile");
+    localStorage.removeItem("is_guest");
   };
+
+  // 로딩 중일 때는 빈 화면 표시
+  if (isLoading) {
+    return (
+      <div className="h-screen max-w-md mx-auto bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-muted-foreground">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!hasOnboarded) {
     return (
